@@ -590,9 +590,13 @@ tr.me{background:#fff3cd;}
 .game-card h3{font-size:1.05rem;}.game-card p{font-size:.8rem;}
 .visual-box{padding:12px 6px;}.emoji-group{font-size:1.6rem;padding:8px;}
 .train-track{flex-wrap:nowrap;gap:4px;width:100%;}.train-track>div:first-child{display:none;}
-.wagon{width:18%;height:56px;font-size:1.3rem;}.wagon::after{letter-spacing:6px;padding-left:6px;}
+.wagon{width:18%;height:56px;font-size:1.3rem;}.wagon::after{letter-spacing:6px;padding-left:6px;white-space:nowrap;}
 .options-row{gap:8px;}.ans-btn{min-width:90px;flex:1;padding:16px 6px;}
 }
+.options-row.long{flex-direction:column;align-items:center;}
+.options-row.long .ans-btn{flex:none;width:100%;max-width:340px;}
+@media (max-width:600px){.compare-cards{flex-wrap:nowrap;gap:8px;}.big-num-btn{width:112px;height:112px;}
+#game-body .visual-box>div[style*="width:76px"]{width:20%!important;}.visual-box{column-gap:8px!important;}}
   </style>
 </head>
 <body>
@@ -1007,7 +1011,7 @@ tr.me{background:#fff3cd;}
       document.getElementById('feedback-area').innerHTML = '';
       switch (currentGame) {
         case 'sum': renderSum(); break;
-        default: if (EXTRA[currentGame]) quiz(...EXTRA[currentGame].make());
+        default: if (EXTRA[currentGame]) quiz(...EXTRA[currentGame].make()); break;
         case 'train': renderTrain(); break;
         case 'compare': renderCompare(); break;
         case 'monster': renderMonster(); break;
@@ -1470,7 +1474,7 @@ tr.me{background:#fff3cd;}
       days: { icon: '📅', name: 'Los días de la semana', make() {
         const i = rand(0, 6), d = lvl(1, pick([1, -1]), pick([2, -2])), at = k => DIAS[(k + 7) % 7];
         const q = { '1': `¿Qué día va después del ${at(i)}?`, '-1': `¿Qué día va antes del ${at(i)}?`, '2': `Hoy es ${at(i)}. ¿Qué día será pasado mañana?`, '-2': `Hoy es ${at(i)}. ¿Qué día fue anteayer?` }[d];
-        return [q, '📅', shuffle([at(i + d), at(i - d), at(i + d + 3)]), at(i + d), 'Repasa: lunes, martes, miércoles…'];
+        return [q, '📅', shuffle([at(i + d), at(i - d), at(i + d + 1)]), at(i + d), 'Repasa: lunes, martes, miércoles…'];
       } },
       graph: { icon: '📊', name: 'Lee la gráfica', make() {
         const f = ['🍎', '🍌', '🍓'], v = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
@@ -1479,7 +1483,7 @@ tr.me{background:#fff3cd;}
         const hard = state.difficulty === 'hard';
         const [hi, lo] = v[0] > v[1] ? [0, 1] : [1, 0];
         const a = hard ? v[hi] - v[lo] : v[0] + v[1];
-        return [hard ? `¿Cuántas ${f[hi]} más que ${f[lo]} hay?` : `¿Cuántas ${f[0]} y ${f[1]} hay en total?`, chart, near(a, [-2, -1, 1, 2]), a, 'Cuenta cada fila despacio.'];
+        return [hard ? `Hay más ${f[hi]} que ${f[lo]}. ¿Cuántas más?` : `¿Cuántas frutas hay entre ${f[0]} y ${f[1]}?`, chart, near(a, [-2, -1, 1, 2]), a, 'Cuenta cada fila despacio.'];
       } }
     };
     const three = (ok, pool) => shuffle([ok, ...shuffle(pool.filter(x => x !== ok)).slice(0, 2)]);
@@ -1507,8 +1511,8 @@ tr.me{background:#fff3cd;}
       } },
       ordinal: { icon: '🏁', name: '¿Quién va primero?', make() {
         const zoo = shuffle(['🐶', '🐱', '🐰', '🐸', '🐷', '🐢', '🐭']).slice(0, lvl(3, 5, 7));
-        const i = rand(0, zoo.length - 1), ord = ['primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo'][i];
-        return [`¿Quién va en el puesto ${ord}?`, '🚩 ' + zoo.join(' '), three(zoo[i], zoo), zoo[i], 'Empieza a contar desde la bandera.'];
+        const i = rand(0, zoo.length - 1), ord = ['primer', 'segundo', 'tercer', 'cuarto', 'quinto', 'sexto', 'séptimo'][i];
+        return [`¿Quién va en ${ord} lugar?`, '🚩 ' + zoo.join(' '), three(zoo[i], zoo), zoo[i], 'Empieza a contar desde la bandera.'];
       } },
       order: { icon: '🪜', name: 'Ordena los números', make() {
         const set = new Set(), max = lvl(10, 30, 99);
@@ -1549,7 +1553,7 @@ tr.me{background:#fff3cd;}
     function quiz(q, visual, opts, answer, hint) {
       currentAnswer = answer; extraOpts = opts;
       document.getElementById('game-body').innerHTML = `<div class="prompt-text">${q}</div><div class="visual-box"><div style="font-size:1.7rem;line-height:1.7;font-weight:900">${visual}</div></div>
-        <div class="options-row">${opts.map((o, i) => `<button class="ans-btn" onclick="checkTextBtn(this, extraOpts[${i}], '${hint}')">${o}</button>`).join('')}</div>`;
+        <div class="options-row ${opts.some(o => String(o).length > 6) ? 'long' : ''}">${opts.map((o, i) => `<button class="ans-btn" onclick="checkTextBtn(this, extraOpts[${i}], '${hint}')">${o}</button>`).join('')}</div>`;
     }
     Object.entries(EXTRA).forEach(([id, g], i) => {
       GAME_TITLES[id] = `${10 + i}. ${g.name} ${g.icon}`;
