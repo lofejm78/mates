@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Matemáticas Mágicas 🌟</title>
-  <meta name="claude:search" content="Juego de matemáticas para primero de primaria con minijuegos de sumas, restas, series, figuras, reloj y monedas. Tiene tres niveles de dificultad, jugadores y clasificación.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌟</text></svg>" />
   <style>
     :root {
@@ -720,7 +719,8 @@ tr.me{background:#fff3cd;}
       <div class="row"><select id="rk-game" onchange="renderRanking()"></select><select id="rk-diff" onchange="renderRanking()"><option value="easy">😊 Fácil</option><option value="medium">🚀 Medio</option><option value="hard">🔥 Difícil</option></select></div>
       <div class="scroll" id="rk-table"></div>
       <h3>📈 Evolución (últimas 8 partidas)</h3><div id="rk-evo"></div>
-      </div></section>
+      <div class="row"><button class="btn-icon" onclick="exportData()">💾 Guardar copia</button><label class="btn-icon">📂 Recuperar copia<input type="file" accept=".json" hidden onchange="importData(this)"></label></div>
+    </div></section>
   </main>
 
   <script>
@@ -961,6 +961,9 @@ tr.me{background:#fff3cd;}
       sc.classList.add('pop');
       soundWin();
       launchConfetti();
+      if (EXTRA[currentGame]?.en && state.sound && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(currentAnswer); u.lang = 'en-GB'; u.rate = 0.8; speechSynthesis.speak(u);
+      }
       const area = document.getElementById('feedback-area');
       area.innerHTML = `
         <div class="feedback-bar ok">${msg || pick(CHEERS)} +1 ⭐</div>
@@ -1423,6 +1426,136 @@ tr.me{background:#fff3cd;}
         : '<p>Aún no hay partidas. ¡Sé el primero! 🚀</p>';
       document.getElementById('rk-evo').innerHTML = rows.map(r => `<b>${esc(r.p.name)}</b><div class="evo">${r.h.slice(-8).map(x => `<div style="height:${x.s * 10}%" title="${x.f}">${x.s}</div>`).join('')}</div>`).join('');
     }
+    function exportData() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
+      a.download = 'copia-matematicas.json'; a.click();
+    }
+    async function importData(input) {
+      try {
+        const data = JSON.parse(await input.files[0].text());
+        data.list.forEach(p => {
+          const i = db.list.findIndex(q => q.name === p.name);
+          if (i < 0) db.list.push(p); else if (p.history.length > db.list[i].history.length) db.list[i] = p;
+        });
+        state = db.list[db.cur] || fresh(''); saveState(); renderRanking();
+      } catch (e) { alert('Ese archivo no es una copia válida.'); }
+      input.value = '';
+    }
+
+    // ====== MINIJUEGOS NUEVOS ======
+    const near = (n, ds) => shuffle([n, ...shuffle(ds.map(d => n + d).filter(v => v >= 0)).slice(0, 2)]);
+    const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+    const EXTRA = {
+      tens: { icon: '🔟', name: 'Decenas y unidades', make() {
+        const t = lvl(1, rand(2, 5), rand(5, 9)), u = rand(1, 9), n = t * 10 + u;
+        return ['¿Qué número es?', '🔟'.repeat(t) + '<br>' + '🔵'.repeat(u), near(n, [-10, 10, -1, 1, u * 10 + t - n || 2]), n, `Hay ${t} decenas y ${u} unidades.`];
+      } },
+      next: { icon: '↔️', name: 'Anterior y posterior', make() {
+        const n = lvl(rand(2, 19), rand(20, 59), pick([29, 39, 49, 59, 69, 79, 89, 40, 50, 60, 70, 80, 90]));
+        const after = Math.random() > 0.5, a = after ? n + 1 : n - 1;
+        return [`¿Qué número va justo ${after ? 'después' : 'antes'} del ${n}?`, after ? `${n} ➡️ ❓` : `❓ ➡️ ${n}`, near(a, [-2, -1, 1, 2, 10]), a, after ? 'Cuenta uno más.' : 'Cuenta uno menos.'];
+      } },
+      friends: { icon: '🤝', name: 'Amigos del 10', make() {
+        const total = lvl(10, 20, 100), a = state.difficulty === 'hard' ? rand(1, 9) * 10 : rand(1, total - 1), r = total - a;
+        const step = state.difficulty === 'hard' ? 10 : 1;
+        return [`¿Cuánto le falta al ${a} para llegar a ${total}?`, `${a} + ❓ = ${total}`, near(r, [-step, step, 2 * step]), r, `Cuenta desde ${a} hasta ${total}.`];
+      } },
+      pattern: { icon: '🔁', name: 'Sigue el patrón', make() {
+        const c = shuffle(['🔴', '🔵', '🟡', '🟢']).slice(0, 3);
+        const unit = lvl([0, 1], pick([[0, 0, 1], [0, 1, 1]]), [0, 1, 2]).map(i => c[i]);
+        const len = rand(6, 8), seq = Array.from({ length: len }, (_, i) => unit[i % unit.length]);
+        return ['¿Qué viene ahora?', seq.join(' ') + ' ❓', shuffle(c), unit[len % unit.length], 'Di los colores en voz alta y busca lo que se repite.'];
+      } },
+      days: { icon: '📅', name: 'Los días de la semana', make() {
+        const i = rand(0, 6), d = lvl(1, pick([1, -1]), pick([2, -2])), at = k => DIAS[(k + 7) % 7];
+        const q = { '1': `¿Qué día va después del ${at(i)}?`, '-1': `¿Qué día va antes del ${at(i)}?`, '2': `Hoy es ${at(i)}. ¿Qué día será pasado mañana?`, '-2': `Hoy es ${at(i)}. ¿Qué día fue anteayer?` }[d];
+        return [q, '📅', shuffle([at(i + d), at(i - d), at(i + d + 3)]), at(i + d), 'Repasa: lunes, martes, miércoles…'];
+      } },
+      graph: { icon: '📊', name: 'Lee la gráfica', make() {
+        const f = ['🍎', '🍌', '🍓'], v = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
+        const chart = f.map((x, i) => x.repeat(v[i])).join('<br>');
+        if (state.difficulty === 'easy') return ['¿De qué fruta hay más?', chart, f, f[v.indexOf(Math.max(...v))], 'Busca la fila más larga.'];
+        const hard = state.difficulty === 'hard';
+        const [hi, lo] = v[0] > v[1] ? [0, 1] : [1, 0];
+        const a = hard ? v[hi] - v[lo] : v[0] + v[1];
+        return [hard ? `¿Cuántas ${f[hi]} más que ${f[lo]} hay?` : `¿Cuántas ${f[0]} y ${f[1]} hay en total?`, chart, near(a, [-2, -1, 1, 2]), a, 'Cuenta cada fila despacio.'];
+      } }
+    };
+    const three = (ok, pool) => shuffle([ok, ...shuffle(pool.filter(x => x !== ok)).slice(0, 2)]);
+    // [inglés, español, x, y, radio]
+    const BODY = [['head','cabeza',100,55,46],['hand','mano',35,170,18],['foot','pie',76,243,20],['eye','ojo',85,48,11],['nose','nariz',100,62,10],['mouth','boca',100,77,14],
+      ['arm','brazo',52,142,20],['leg','pierna',118,205,22],['ear','oreja',60,55,13],['neck','cuello',100,101,14],['belly','barriga',100,155,22],['shoulder','hombro',130,115,15],['knee','rodilla',82,210,14]];
+    const figure = ([, , x, y, r]) => `<svg width="190" height="247" viewBox="0 0 200 260" stroke="#2d3436" stroke-width="4" fill="#ffd8b1">
+      <path d="M72 116L35 168M128 116L165 168M86 178L76 238M114 178L124 238" stroke="#e0a878" stroke-width="15" stroke-linecap="round"/>
+      <rect x="91" y="90" width="18" height="22"/><rect x="70" y="108" width="60" height="74" rx="16" fill="#74b9ff"/>
+      <circle cx="60" cy="55" r="9"/><circle cx="140" cy="55" r="9"/><circle cx="100" cy="55" r="40"/>
+      <circle cx="85" cy="48" r="4" fill="#2d3436"/><circle cx="115" cy="48" r="4" fill="#2d3436"/><path d="M100 55v10h-5M87 75q13 10 26 0" fill="none"/>
+      <circle cx="35" cy="170" r="11"/><circle cx="165" cy="170" r="11"/><ellipse cx="74" cy="243" rx="15" ry="8"/><ellipse cx="126" cy="243" rx="15" ry="8"/>
+      <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#d63031" stroke-width="5" stroke-dasharray="7 4"/></svg>`;
+    const FAMILY = [['mother','madre','👩'],['father','padre','👨'],['sister','hermana','👧'],['brother','hermano','👦'],['baby','bebé','👶'],
+      ['grandmother','abuela','👵'],['grandfather','abuelo','👴'],['aunt','tía','👩‍🦰'],['uncle','tío','🧔'],['cousin','primo o prima','🧒']];
+
+    Object.assign(EXTRA, {
+      parity: { icon: '👯', name: 'Par o impar', make() {
+        const n = lvl(rand(1, 10), rand(11, 30), rand(31, 99)), a = n % 2 ? 'Impar' : 'Par';
+        return [`¿El ${n} es par o impar?`, n <= 20 ? '🔵'.repeat(n) : n, ['Par', 'Impar'], a, 'Haz parejas. Si sobra uno, es impar.'];
+      } },
+      double: { icon: '🪞', name: 'Los dobles', make() {
+        const n = lvl(rand(1, 5), rand(4, 10), rand(1, 4) * 10 + rand(0, 4));
+        return [`¿Cuál es el doble de ${n}?`, `${n} + ${n} = ❓`, near(n * 2, [-2, -1, 1, 2, 10]), n * 2, `Suma ${n} dos veces.`];
+      } },
+      ordinal: { icon: '🏁', name: '¿Quién va primero?', make() {
+        const zoo = shuffle(['🐶', '🐱', '🐰', '🐸', '🐷', '🐢', '🐭']).slice(0, lvl(3, 5, 7));
+        const i = rand(0, zoo.length - 1), ord = ['primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo'][i];
+        return [`¿Quién va en el puesto ${ord}?`, '🚩 ' + zoo.join(' '), three(zoo[i], zoo), zoo[i], 'Empieza a contar desde la bandera.'];
+      } },
+      order: { icon: '🪜', name: 'Ordena los números', make() {
+        const set = new Set(), max = lvl(10, 30, 99);
+        while (set.size < lvl(3, 3, 4)) set.add(rand(1, max));
+        const up = [...set].sort((a, b) => a - b), desc = state.difficulty === 'hard' && Math.random() > 0.5;
+        const ok = (desc ? [...up].reverse() : up).join(' · ');
+        const bad = new Set();
+        while (bad.size < 2) { const x = shuffle(up).join(' · '); if (x !== ok) bad.add(x); }
+        return [`Ordena de ${desc ? 'mayor a menor' : 'menor a mayor'}`, shuffle(up).join('　'), shuffle([ok, ...bad]), ok, desc ? 'Empieza por el más grande.' : 'Empieza por el más pequeño.'];
+      } },
+      length: { icon: '📏', name: '¿Cuál es más largo?', make() {
+        const lens = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 3), col = ['🟥', '🟦', '🟩'];
+        const short = state.difficulty !== 'easy' && Math.random() > 0.5;
+        const k = lens.indexOf(short ? Math.min(...lens) : Math.max(...lens));
+        const bars = '<div style="text-align:left">' + lens.map((n, i) => col[i].repeat(n)).join('<br>') + '</div>';
+        if (state.difficulty === 'hard') return [`¿Cuántos cuadros mide la tira ${col[k]}?`, bars, near(lens[k], [-1, 1, 2]), lens[k], 'Cuenta los cuadros uno a uno.'];
+        return [`¿Qué tira es más ${short ? 'corta' : 'larga'}?`, bars, col, col[k], 'Mira dónde termina cada tira.'];
+      } },
+      body: { en: true, icon: '🧍', name: 'Inglés: el cuerpo', make() {
+        const pool = BODY.slice(0, lvl(6, 10, 13)), part = pick(pool), words = pool.map(b => b[0]);
+        const q = state.difficulty === 'hard' ? `¿Cómo se dice “${part[1]}” en inglés?` : 'What is this? ¿Qué parte es?';
+        const help = state.difficulty === 'easy' ? `<br>(${part[1]})` : '';
+        return [q, figure(part) + help, three(part[0], words), part[0], `En español es ${part[1]}.`];
+      } },
+      family: { en: true, icon: '👨‍👩‍👧‍👦', name: 'Inglés: la familia', make() {
+        const pool = FAMILY.slice(0, lvl(5, 10, 10)), words = pool.map(f => f[0]);
+        if (state.difficulty === 'hard') {
+          const [q, a] = pick([['My mother’s mother is my…', 'grandmother'], ['My father’s father is my…', 'grandfather'], ['My mother’s brother is my…', 'uncle'],
+            ['My father’s sister is my…', 'aunt'], ['My uncle’s son is my…', 'cousin'], ['My parents’ daughter is my…', 'sister'], ['My parents’ son is my…', 'brother']]);
+          return [q, '👨‍👩‍👧‍👦', three(a, words), a, 'Mother es madre y father es padre.'];
+        }
+        const [en, es, icon] = pick(pool);
+        return [`¿Cómo se dice “${es}” en inglés?`, `<span style="font-size:4rem">${icon}</span>`, three(en, words), en, 'Di las palabras en voz alta.'];
+      } }
+    });
+
+    let extraOpts = [];
+    function quiz(q, visual, opts, answer, hint) {
+      currentAnswer = answer; extraOpts = opts;
+      document.getElementById('game-body').innerHTML = `<div class="prompt-text">${q}</div><div class="visual-box"><div style="font-size:1.7rem;line-height:1.7;font-weight:900">${visual}</div></div>
+        <div class="options-row">${opts.map((o, i) => `<button class="ans-btn" onclick="checkTextBtn(this, extraOpts[${i}], '${hint}')">${o}</button>`).join('')}</div>`;
+    }
+    Object.entries(EXTRA).forEach(([id, g], i) => {
+      GAME_TITLES[id] = `${10 + i}. ${g.name} ${g.icon}`;
+      document.querySelector('.menu-grid').insertAdjacentHTML('beforeend', `<button class="game-card c${i % 9 + 1}" onclick="startGame('${id}')"><div class="emoji-big">${g.icon}</div><h3>${10 + i}. ${g.name}</h3><span class="card-stars" id="cs-${id}">⭐ 0</span></button>`);
+    });
+
     // INICIALIZAR
     updateHUD();
     showScreen('players');
